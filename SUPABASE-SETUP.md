@@ -1,0 +1,78 @@
+# Supabase setup — SAA-C03 Practice
+
+This patch adds passwordless email OTP sign-in, cloud profiles, private per-user progress rows, and cross-browser/device synchronization. It keeps the existing question bank and study screens.
+
+## 1. Create a Supabase project
+
+1. Create a project at https://supabase.com/dashboard.
+2. Open **Project Settings → API** (or **API Keys** in the current dashboard).
+3. Copy the **Project URL** and the browser-safe **anon / publishable key**.
+4. Edit `assets/supabase-config.js` and replace both placeholders:
+
+```js
+window.SUPABASE_CONFIG = {
+  url: 'https://YOUR-PROJECT-REF.supabase.co',
+  anonKey: 'YOUR-SUPABASE-ANON-OR-PUBLISHABLE-KEY'
+};
+```
+
+The anon/publishable key is designed to be exposed in browser code. **Never use the `service_role`, secret, or database password in this file or commit it to GitHub.** Database access is protected by the RLS policies in the SQL script.
+
+## 2. Create the database tables and avatar bucket
+
+1. In Supabase, open **SQL Editor → New query**.
+2. Paste the complete contents of `supabase-schema.sql` and run it.
+3. Confirm that `profiles` and `user_progress` tables exist and the `avatars` Storage bucket exists.
+
+The SQL enables Row Level Security and restricts each signed-in user to their own profile, progress row, and avatar folder.
+
+## 3. Enable email OTP (not magic-link-only)
+
+1. Open **Authentication → Sign In / Providers → Email** and make sure email sign-in is enabled.
+2. Open **Authentication → Email Templates** and edit the Magic Link template.
+3. Use the OTP token variable `{{ .Token }}` in the email body (for example: `Your SAA-C03 Practice verification code is: {{ .Token }}`). Do not leave the template configured only with `{{ .ConfirmationURL }}`, because this app asks users to enter a numeric code.
+4. Configure SMTP under **Project Settings → Authentication / SMTP Settings** before production. The built-in email sender has strict rate limits and is intended for testing.
+5. In **Authentication → URL Configuration**, set the Site URL to your deployed website URL. Add local development URLs if you use them.
+
+The app calls Supabase `signInWithOtp` and `verifyOtp` with email verification type `email`. Supabase may apply its configured resend/rate limits; users should wait before requesting another code.
+
+## 4. Deploy the patch
+
+Copy the files from this ZIP into the same paths in your existing repository, preserving the existing `assets/questions.js` and `vercel.json`:
+
+- `index.html`
+- `assets/app.js`
+- `assets/styles.css`
+- `assets/supabase-config.js` (new)
+- `supabase-schema.sql` (new setup script)
+- `SUPABASE-SETUP.md` (this guide)
+
+Commit and deploy. The page loads Supabase JS v2 from jsDelivr, so the browser needs internet access to that CDN as well as your Supabase project.
+
+## 5. First sign-in and moving existing progress
+
+1. Enter a display name and choose one of the 15 anime-inspired emoji avatars, or upload a PNG/JPG/WebP image (up to 2 MB).
+2. Enter an email address and verify the six-digit code.
+3. If this email already has a profile, the app restores the cloud profile and saved study progress. If this browser also had separate local progress, it is kept as a local backup key (`saa-c03-v1-pre-cloud-backup`) before cloud data is loaded.
+4. If the browser has anonymous progress but the cloud account has no progress yet, the app asks whether to migrate that browser progress to the account.
+5. Sign in with the same verified email from Brave, Chrome, Incognito, or another device to restore the same cloud profile and learning data.
+
+Normal browser sessions remain signed in using Supabase's browser session storage. Incognito has separate storage and will ask the user to verify again; after verification it loads the same cloud account. Closing an Incognito window usually clears its session.
+
+## 6. What is synchronized
+
+- Answer selections and question progress (`ans`)
+- Practice exam scores/history (`mocks`)
+- Learning day/streak history (`days`)
+- Daily lesson selection (`daily`)
+- Profile name and selected avatar / uploaded avatar URL
+
+The app writes a local browser copy immediately and queues cloud progress updates shortly after each save. A sync status is shown in the sidebar. If a cloud write fails, the browser copy remains and the sidebar indicates the sync problem; revisit the site while signed in to retry after resolving the issue.
+
+## Security and operational notes
+
+- Only use the anon/publishable key in the frontend. Never put a Supabase secret or service-role key in GitHub.
+- Keep the provided RLS policies enabled. Do not make `user_progress` publicly readable.
+- Avatar images are stored in a public bucket so their image URLs can render without signing in; uploads and object changes are restricted to each user's UUID folder. Do not upload sensitive/private images.
+- The browser-side app cannot guarantee a write if the browser is closed while an update is still pending. Wait for the sidebar to show **Synced to cloud** before closing after important work.
+- This is a static frontend; no server-side secret is required. For production, configure a custom SMTP provider and test OTP delivery, RLS, profile restore, and progress migration on a staging project first.
