@@ -42,3 +42,41 @@ select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var
 .tr{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 
 .auth-message{margin:14px 0 0;padding:11px 13px;border-radius:9px;background:var(--badbg);color:var(--bad);font-size:.9rem}.otp-input{letter-spacing:.35em;font-size:1.35rem;font-weight:750;text-align:center;max-width:280px}.welcome-card .row{margin-top:12px}.welcome-card .row .btn{flex:1}
+
+
+/* Welcome and illustrated anime avatar picker */
+.welcome-shell{max-width:760px;margin:22px auto 48px;padding:0 12px}
+.welcome-brand{display:flex;align-items:center;gap:10px;font-weight:750;margin:0 0 12px;color:var(--ink)}
+.welcome-brand .logo{flex:0 0 36px}
+.welcome-card{padding:clamp(20px,4vw,34px);background:var(--card);border-color:var(--line);box-shadow:0 18px 55px rgba(0,0,0,.10)}
+.welcome-card h1{font-size:clamp(1.7rem,4vw,2.25rem);line-height:1.15;margin:10px 0 12px}
+.welcome-kicker{font-size:.75rem;letter-spacing:.13em;font-weight:800;color:var(--acc)}
+.welcome-card>p{margin:0 0 22px}
+.field-label{display:block;font-weight:700;margin:12px 0 7px}
+.profile-input{display:block;width:100%;max-width:460px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.profile-input:focus{outline:2px solid var(--acc);outline-offset:2px}
+.avatar-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:26px 0 12px}
+.avatar-heading h2{margin:0 0 4px}.avatar-heading p{margin:0}
+.avatar-count{white-space:nowrap;color:var(--mute);font-size:.82rem}
+.avatar-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.avatar-choice{position:relative;min-width:0;padding:5px 5px 9px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);overflow:hidden;transition:border-color .15s,transform .15s,box-shadow .15s}
+.avatar-choice:hover{transform:translateY(-2px);border-color:var(--acc)}
+.avatar-choice.selected{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent);background:var(--accbg)}
+.avatar-choice img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;background:var(--line)}
+.avatar-name{display:block;font-size:.82rem;font-weight:700;text-align:center;padding-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar-check{display:none;position:absolute;right:9px;top:9px;width:25px;height:25px;border-radius:50%;background:var(--acc);color:white;font-weight:800;line-height:25px;text-align:center;box-shadow:0 2px 8px #0005}
+.avatar-choice.selected .avatar-check{display:block}
+.upload-avatar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin:18px 0 8px;padding:10px 14px;border:1px dashed var(--acc);border-radius:10px;color:var(--acc);font-weight:700;cursor:pointer}
+.upload-avatar:hover{background:var(--accbg)}
+.custom-preview{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:.9rem}
+.welcome-submit{display:block;margin-top:18px;min-width:230px}
+.welcome-foot{margin:22px 0 0!important;padding-top:15px;border-top:1px solid var(--line);font-size:.88rem;color:var(--mute)}
+.avatar,.greeting-avatar,.report-avatar{display:block;object-fit:cover;border-radius:50%;background:var(--accbg);border:2px solid var(--line);flex:0 0 auto}
+.avatar{width:44px;height:44px}.greeting-avatar{width:76px;height:76px}.report-avatar{width:64px;height:64px}
+.preview-avatar{width:64px;height:64px}
+.side-profile{display:flex;align-items:center;gap:11px;padding:12px 8px;margin:2px 0 10px;border:1px solid var(--line);border-radius:12px}
+.side-profile b,.side-profile small{display:block}.side-profile small{color:var(--mute);font-size:.8rem}
+.welcome-greeting,.report-heading{display:flex;align-items:center;gap:16px}
+.welcome-greeting{margin:4px 0 20px}.welcome-greeting h2{font-size:1.35rem;margin:2px 0 4px}
+.report-heading{padding:18px}.report-heading h2{margin:2px 0 4px}
+@media(max-width:600px){.welcome-shell{margin:10px auto 30px;padding:0 8px}.welcome-card{padding:18px}.avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.avatar-heading{align-items:start;flex-direction:column}.avatar-choice{padding:4px 4px 8px}.avatar-name{font-size:.78rem}.welcome-greeting{align-items:flex-start}.greeting-avatar{width:60px;height:60px}}

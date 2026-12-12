@@ -7,14 +7,9 @@ This patch adds passwordless email OTP sign-in, cloud profiles, private per-user
 1. Create a project at https://supabase.com/dashboard.
 2. Open **Project Settings → API** (or **API Keys** in the current dashboard).
 3. Copy the **Project URL** and the browser-safe **anon / publishable key**.
-4. Edit `assets/supabase-config.js` and replace both placeholders:
+4. Add the Project URL and Publishable key as Vercel Environment Variables (see the Vercel section below). Do not create or commit `assets/supabase-config.js` manually.
 
-```js
-window.SUPABASE_CONFIG = {
-  url: 'https://YOUR-PROJECT-REF.supabase.co',
-  anonKey: 'YOUR-SUPABASE-ANON-OR-PUBLISHABLE-KEY'
-};
-```
+
 
 The anon/publishable key is designed to be exposed in browser code. **Never use the `service_role`, secret, or database password in this file or commit it to GitHub.** Database access is protected by the RLS policies in the SQL script.
 
@@ -36,20 +31,38 @@ The SQL enables Row Level Security and restricts each signed-in user to their ow
 
 The app calls Supabase `signInWithOtp` and `verifyOtp` with email verification type `email`. Supabase may apply its configured resend/rate limits; users should wait before requesting another code.
 
-## 4. Deploy the patch
+## 4. Configure Vercel Environment Variables
 
-Copy the files from this ZIP into the same paths in your existing repository, preserving the existing `assets/questions.js` and `vercel.json`:
+In Vercel → Project → Settings → Environment Variables, add these exact names:
+
+- `SUPABASE_URL` = your Supabase Project URL (`https://your-project-ref.supabase.co`)
+- `SUPABASE_ANON_KEY` = your Supabase Publishable key (`sb_publishable_...`) or legacy `anon` key
+
+Select Production (and Preview/Development if needed). The Vercel build script reads these variables and generates `assets/supabase-config.js`. That generated file is excluded from GitHub by `.gitignore`. It is normal for the Publishable key to be visible in browser requests; never use a Supabase Secret/service-role key here.
+
+In Vercel → Settings → Build & Development Settings, use:
+- Framework Preset: Other
+- Build Command: `npm run build`
+- Output Directory: `.`
+- Install Command: leave the default
+
+The repository must contain `package.json`, `scripts/generate-supabase-config.js`, and `.gitignore`. Delete any old committed `assets/supabase-config.js`. Redeploy after saving the environment variables.
+
+## 5. Deploy the patch
+
+Copy the files from the update ZIP into the same paths in your existing repository, preserving `assets/questions.js` and `vercel.json`. The ZIP includes the updated app/styles, 15 anime portrait assets, and the Vercel build files:
 
 - `index.html`
 - `assets/app.js`
 - `assets/styles.css`
-- `assets/supabase-config.js` (new)
+- `assets/avatars/*.webp` (15 illustrated anime portraits)
+- `package.json`, `.gitignore`, and `scripts/generate-supabase-config.js`
 - `supabase-schema.sql` (new setup script)
 - `SUPABASE-SETUP.md` (this guide)
 
-Commit and deploy. The page loads Supabase JS v2 from jsDelivr, so the browser needs internet access to that CDN as well as your Supabase project.
+Commit and deploy. Do not commit the generated `assets/supabase-config.js`. The page loads Supabase JS v2 from jsDelivr, so the browser needs internet access to that CDN as well as your Supabase project.
 
-## 5. First sign-in and moving existing progress
+## 6. First sign-in and moving existing progress
 
 1. Enter a display name and choose one of the 15 anime-inspired emoji avatars, or upload a PNG/JPG/WebP image (up to 2 MB).
 2. Enter an email address and verify the six-digit code.
@@ -59,7 +72,7 @@ Commit and deploy. The page loads Supabase JS v2 from jsDelivr, so the browser n
 
 Normal browser sessions remain signed in using Supabase's browser session storage. Incognito has separate storage and will ask the user to verify again; after verification it loads the same cloud account. Closing an Incognito window usually clears its session.
 
-## 6. What is synchronized
+## 7. What is synchronized
 
 - Answer selections and question progress (`ans`)
 - Practice exam scores/history (`mocks`)
@@ -69,7 +82,7 @@ Normal browser sessions remain signed in using Supabase's browser session storag
 
 The app writes a local browser copy immediately and queues cloud progress updates shortly after each save. A sync status is shown in the sidebar. If a cloud write fails, the browser copy remains and the sidebar indicates the sync problem; revisit the site while signed in to retry after resolving the issue.
 
-## Security and operational notes
+## 8. Security and operational notes
 
 - Only use the anon/publishable key in the frontend. Never put a Supabase secret or service-role key in GitHub.
 - Keep the provided RLS policies enabled. Do not make `user_progress` publicly readable.
