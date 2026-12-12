@@ -89,3 +89,29 @@ The app writes a local browser copy immediately and queues cloud progress update
 - Avatar images are stored in a public bucket so their image URLs can render without signing in; uploads and object changes are restricted to each user's UUID folder. Do not upload sensitive/private images.
 - The browser-side app cannot guarantee a write if the browser is closed while an update is still pending. Wait for the sidebar to show **Synced to cloud** before closing after important work.
 - This is a static frontend; no server-side secret is required. For production, configure a custom SMTP provider and test OTP delivery, RLS, profile restore, and progress migration on a staging project first.
+
+
+## OTP-only email flow and redirect troubleshooting
+
+This application uses Supabase `signInWithOtp()` and `verifyOtp({ email, token, type: 'email' })`.
+It expects a six-digit email code, not a confirmation link.
+
+1. In Supabase, open **Authentication → Email Templates → Magic Link**.
+2. Set the email subject to something like `Your SAA-C03 Practice sign-in code`.
+3. Replace the email body with a message that includes the numeric token, for example:
+
+   ```html
+   <h2>Your sign-in code</h2>
+   <p>Enter this code in SAA-C03 Practice to continue:</p>
+   <h1>{{ .Token }}</h1>
+   <p>This code expires according to your Supabase OTP expiry setting.</p>
+   ```
+
+4. Make sure the template uses `{{ .Token }}` and does not rely only on `{{ .ConfirmationURL }}`.
+5. In **Authentication → URL Configuration**, set **Site URL** to your deployed Vercel URL, for example `https://dhruv-certification.vercel.app`.
+6. Add that same production URL under **Redirect URLs** (and add any Vercel Preview or local development URLs only if you actually use them).
+7. The app now passes the current website origin as `emailRedirectTo` when requesting or resending a code. This prevents fallback email links from defaulting to `http://localhost:3000`, but the OTP-only template is still required for the intended numeric-code experience.
+
+If a message still arrives with a **Confirm your email address** link and no six-digit code, the Supabase email template being used is still a link-based confirmation template. Update the relevant template in Supabase and request a fresh code; old emails may contain expired links and should not be reused.
+
+The app's OTP input accepts exactly six digits and verifies them using Supabase email OTP verification (`type: 'email'`). Supabase controls token expiry and resend throttling. Do not disable expiry or rate limits to work around an expired code.
