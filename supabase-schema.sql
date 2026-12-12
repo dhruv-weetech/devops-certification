@@ -6,12 +6,16 @@ create table if not exists public.profiles (
   name text not null check (char_length(name) between 1 and 40),
   email text,
   avatar text not null default 'Naruto',
+  login_method text not null default 'anonymous',
+  last_login_at timestamptz,
   avatar_url text,
   updated_at timestamptz not null default now()
 );
 
 -- Keep existing deployments compatible with the email-only welcome screen.
 alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists login_method text not null default 'anonymous';
+alter table public.profiles add column if not exists last_login_at timestamptz;
 
 create table if not exists public.user_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,

@@ -19,13 +19,13 @@ The anon/publishable key is designed to be exposed in browser code. **Never use 
 2. Paste the complete contents of `supabase-schema.sql` and run it.
 3. Confirm that `profiles` and `user_progress` tables exist and the `avatars` Storage bucket exists.
 
-The SQL enables Row Level Security and restricts each signed-in user to their own profile, progress row, and avatar folder.
+The SQL enables Row Level Security and restricts each signed-in user to their own profile, progress row, and avatar folder. The `profiles` table stores the entered email, display name, selected avatar, login method, and last login timestamp. Supabase Auth separately stores the authentication user ID and anonymous-session metadata.
 
 ## 3. Enable anonymous sign-in (OTP is not used)
 
 1. Open **Authentication → Sign In / Providers** and enable **Anonymous Sign-Ins**.
 2. Keep the `authenticated` table and storage policies from the schema. Supabase anonymous users use the authenticated database role, while each session has its own user ID.
-3. Run the updated `supabase-schema.sql` in the SQL Editor. It adds the optional `email` column to existing profiles.
+3. Run the updated `supabase-schema.sql` in the SQL Editor. It adds any missing `email`, `login_method`, and `last_login_at` columns to existing profiles.
 
 The app calls `signInAnonymously()` after the visitor enters an email address. No email is sent and no OTP or confirmation link is required. The email is stored as an unverified profile field.
 
@@ -74,7 +74,7 @@ Commit and deploy. Do not commit the generated `assets/supabase-config.js`. The 
 
 1. Enter a display name and choose one of the 15 anime-inspired emoji avatars, or upload a PNG/JPG/WebP image (up to 2 MB).
 2. Complete the welcome profile and enter an email address. The app creates an anonymous session and opens the dashboard directly.
-3. The email is stored as an unverified profile detail. A new anonymous session gets its own profile and progress record; it does not look up an existing profile by email. If this browser also had separate local progress, it is kept as a local backup key (`saa-c03-v1-pre-cloud-backup`) before cloud data is loaded.
+3. The email is stored as an unverified profile detail and in the anonymous user's user metadata. Supabase Auth will show the user ID, creation/last-sign-in timestamps, anonymous status, and metadata; its actual Auth email field remains empty because this is not email/password authentication. A new anonymous session gets its own profile and progress record; it does not look up an existing profile by email. If this browser also had separate local progress, it is kept as a local backup key (`saa-c03-v1-pre-cloud-backup`) before cloud data is loaded.
 4. If the browser has anonymous progress but the cloud account has no progress yet, the app asks whether to migrate that browser progress to the account.
 5. The anonymous session persists in the same browser profile. Another browser, Incognito window, or device creates a separate session and cannot restore this progress automatically. Use Export progress / Import progress to move data manually.
 
