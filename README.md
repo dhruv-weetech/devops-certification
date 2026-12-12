@@ -5,9 +5,7 @@ It has 534 original scenario questions in the four exam domains, instant right/w
 flashcards, a daily lesson, 65-question timed practice exams, analytics and a readiness report.
 
 ## How progress is saved
-There is no backend and no login. Each visitor's progress is stored in their own browser (`localStorage`), so every
-person who opens the site has a separate session that survives closing the tab. Settings has **Export progress** and
-**Import progress** buttons for backups and moving between devices. Clearing browser data erases saved progress.
+The welcome screen asks for a name, avatar and email address, then opens the dashboard without sending an OTP or verifying the email. Supabase anonymous authentication creates a browser-specific session for cloud storage. The email is only an unverified profile label; it is not an account recovery credential. Different browsers/devices get separate sessions. Use **Export progress** and **Import progress** to move data between devices. Clearing browser data may make an anonymous session inaccessible.
 
 ## Deploy on Vercel
 1. Push this folder to a new GitHub repository (the files must be at the repository root).

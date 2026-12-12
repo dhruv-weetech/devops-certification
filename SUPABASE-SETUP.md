@@ -1,6 +1,6 @@
 # Supabase setup — SAA-C03 Practice
 
-This patch adds passwordless email OTP sign-in, cloud profiles, private per-user progress rows, and cross-browser/device synchronization. It keeps the existing question bank and study screens.
+This setup uses Supabase anonymous sessions for direct dashboard access, plus cloud profiles and per-session progress rows. The welcome screen collects an email address as a profile detail but does not verify it. Anonymous sessions are device/browser-specific and do not provide cross-device account recovery.
 
 ## 1. Create a Supabase project
 
@@ -21,7 +21,15 @@ The anon/publishable key is designed to be exposed in browser code. **Never use 
 
 The SQL enables Row Level Security and restricts each signed-in user to their own profile, progress row, and avatar folder.
 
-## 3. Enable email OTP (not magic-link-only)
+## 3. Enable anonymous sign-in (OTP is not used)
+
+1. Open **Authentication → Sign In / Providers** and enable **Anonymous Sign-Ins**.
+2. Keep the `authenticated` table and storage policies from the schema. Supabase anonymous users use the authenticated database role, while each session has its own user ID.
+3. Run the updated `supabase-schema.sql` in the SQL Editor. It adds the optional `email` column to existing profiles.
+
+The app calls `signInAnonymously()` after the visitor enters an email address. No email is sent and no OTP or confirmation link is required. The email is stored as an unverified profile field.
+
+## Legacy OTP setup (not required for this version)
 
 1. Open **Authentication → Sign In / Providers → Email** and make sure email sign-in is enabled.
 2. Open **Authentication → Email Templates** and edit the Magic Link template.
@@ -65,12 +73,12 @@ Commit and deploy. Do not commit the generated `assets/supabase-config.js`. The 
 ## 6. First sign-in and moving existing progress
 
 1. Enter a display name and choose one of the 15 anime-inspired emoji avatars, or upload a PNG/JPG/WebP image (up to 2 MB).
-2. Enter an email address and verify the six-digit code.
-3. If this email already has a profile, the app restores the cloud profile and saved study progress. If this browser also had separate local progress, it is kept as a local backup key (`saa-c03-v1-pre-cloud-backup`) before cloud data is loaded.
+2. Complete the welcome profile and enter an email address. The app creates an anonymous session and opens the dashboard directly.
+3. The email is stored as an unverified profile detail. A new anonymous session gets its own profile and progress record; it does not look up an existing profile by email. If this browser also had separate local progress, it is kept as a local backup key (`saa-c03-v1-pre-cloud-backup`) before cloud data is loaded.
 4. If the browser has anonymous progress but the cloud account has no progress yet, the app asks whether to migrate that browser progress to the account.
-5. Sign in with the same verified email from Brave, Chrome, Incognito, or another device to restore the same cloud profile and learning data.
+5. The anonymous session persists in the same browser profile. Another browser, Incognito window, or device creates a separate session and cannot restore this progress automatically. Use Export progress / Import progress to move data manually.
 
-Normal browser sessions remain signed in using Supabase's browser session storage. Incognito has separate storage and will ask the user to verify again; after verification it loads the same cloud account. Closing an Incognito window usually clears its session.
+Normal browser sessions remain signed in using Supabase's browser session storage. Incognito and other devices have separate anonymous sessions. Closing or clearing browser storage may lose access to that anonymous session, so export progress regularly if it matters.
 
 ## 7. What is synchronized
 
@@ -88,13 +96,12 @@ The app writes a local browser copy immediately and queues cloud progress update
 - Keep the provided RLS policies enabled. Do not make `user_progress` publicly readable.
 - Avatar images are stored in a public bucket so their image URLs can render without signing in; uploads and object changes are restricted to each user's UUID folder. Do not upload sensitive/private images.
 - The browser-side app cannot guarantee a write if the browser is closed while an update is still pending. Wait for the sidebar to show **Synced to cloud** before closing after important work.
-- This is a static frontend; no server-side secret is required. For production, configure a custom SMTP provider and test OTP delivery, RLS, profile restore, and progress migration on a staging project first.
+- This is a static frontend; no server-side secret is required. For production, test anonymous sign-in, RLS, profile creation, and progress sync on a staging project first. Consider CAPTCHA / abuse protection because anonymous sessions do not prove email ownership.
 
 
 ## OTP-only email flow and redirect troubleshooting
 
-This application uses Supabase `signInWithOtp()` and `verifyOtp({ email, token, type: 'email' })`.
-It expects a six-digit email code, not a confirmation link.
+The current application bypasses email OTP and uses Supabase anonymous sign-in. The legacy OTP troubleshooting notes below apply only if you intentionally restore the old email verification flow.
 
 1. In Supabase, open **Authentication → Email Templates → Magic Link**.
 2. Set the email subject to something like `Your SAA-C03 Practice sign-in code`.

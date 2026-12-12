@@ -4,10 +4,14 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 40),
+  email text,
   avatar text not null default 'Naruto',
   avatar_url text,
   updated_at timestamptz not null default now()
 );
+
+-- Keep existing deployments compatible with the email-only welcome screen.
+alter table public.profiles add column if not exists email text;
 
 create table if not exists public.user_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,
