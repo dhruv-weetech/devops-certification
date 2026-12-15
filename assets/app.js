@@ -85,7 +85,7 @@ const list=[];let err=null;const batch=AIS.batch||3;
 while(list.length<need){
  if(token!==undefined&&token!==V.token)return{list,err:null,aborted:true};
  const want=Math.min(batch,need-list.length);
- const avoid=Object.values(S.aiq).filter(q=>(d===''||q.d===+d)).sort((a,b)=>b.ts-a.ts).slice(0,12).map(q=>q.s.slice(0,120));
+ const avoid=Object.values(S.aiq).filter(q=>(d===''||q.d===+d)).sort((a,b)=>b.ts-a.ts).slice(0,8).map(q=>q.s.slice(0,100));
  setBusy(`Generating questions… ${list.length} of ${need}`);
  const res=await AI.generate({count:want,level,domain:d===''?0:+d+1,task,service:svc,type,focus,avoid,themes:shuffle(THEMES).slice(0,2)},await accessToken());
  if(token!==undefined&&token!==V.token)return{list,err:null,aborted:true};
@@ -93,10 +93,12 @@ while(list.length<need){
  S.aiUsage={d:today(),n:aiUsedToday()+1};
  let added=0;for(const raw of res.questions){const q=saveAI(raw);if(q){list.push(q);added++}}
  if(!added)break;      // everything was a duplicate; stop rather than burn the free quota
+ if(list.length<need)await new Promise(r=>setTimeout(r,3000));   // pace calls: free plans meter tokens per minute
 }
 pruneAI();save();return{list,err}}
 function setBusy(msg){const e=$('busyMsg');if(e)e.textContent=msg}
 const joinN=(n,t)=>!n?t.replace(/^./,c=>c.toUpperCase()):/[.!?]\s*$/.test(n)?n.trimEnd()+' '+t.replace(/^./,c=>c.toUpperCase()):n+t;
+const partialNote=(r,need)=>r.list.length?`Generated ${r.list.length} of ${need} new AI questions before the free provider's per-minute/daily limit was reached (wait about a minute, then press Generate new again). `:errText(r.err)+' ';
 const errText=e=>{if(e&&e.detail)console.warn('AI generation detail:',e.detail);return errText0(e)};
 const errText0=e=>e?(e.kind==='limit'?'⏳ '+e.message:e.kind==='unconfigured'?'AI generation is not set up on this site, so ':'⚠ '+e.message+(e.detail?' ('+e.detail.slice(0,160)+')':'')):'';
 /* ---- pools and sessions ---- */
@@ -129,8 +131,8 @@ else if(kind==='ai'||kind==='mixed'||kind==='weak'){
    if(!AIS.available){notice=AIS.offline?'AI generation is not available on this deployment, so ':'AI generation is not configured, so ';}
    else if(aiUsedToday()>=AIS.dailyLimit){notice=`You have used today's ${AIS.dailyLimit} AI requests, so `}
    else{const lvl=p.lvl==='adaptive'?adaptiveLevel(f.d):p.lvl;let got=[];
-    if(kind==='weak'){for(let i=0;i<tasks.length&&got.length<need;i++){const r=await genAI({need:Math.min(5,Math.ceil(need/tasks.length)),d:'',task:tasks[i].id,svc:f.svc,level:lvl,type:p.type,focus,token});if(r.aborted){return done()}got.push(...r.list);if(r.err){notice=errText(r.err)+' ';break}}}
-    else{const r=await genAI({need,d:f.d,svc:f.svc,level:lvl,type:p.type,token});if(r.aborted)return done();got=r.list;if(r.err)notice=errText(r.err)+' '}
+    if(kind==='weak'){for(let i=0;i<tasks.length&&got.length<need;i++){const r=await genAI({need:Math.min(5,Math.ceil(need/tasks.length)),d:'',task:tasks[i].id,svc:f.svc,level:lvl,type:p.type,focus,token});if(r.aborted){return done()}got.push(...r.list);if(r.err){notice=partialNote(r,need);break}}}
+    else{const r=await genAI({need,d:f.d,svc:f.svc,level:lvl,type:p.type,token});if(r.aborted)return done();got=r.list;if(r.err)notice=partialNote(r,need)}
     aiPart.push(...got);
     if(got.length&&got.length<need&&!notice)notice='Fewer new questions than requested were produced (duplicates or provider limits). '}}
   if(kind==='ai'){pool=aiPart;title='AI-generated practice';

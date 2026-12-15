@@ -24,8 +24,8 @@ async function post(url, headers, body, ms) {
   } finally { clearTimeout(timer); }
 }
 
-const openAiStyle = (url, key, model, jsonMode, extraHeaders) => async (system, user, ms) => {
-  const body = { model, temperature: 0.8, max_tokens: 4000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+const openAiStyle = (url, key, model, jsonMode, extraHeaders) => async (system, user, ms, maxTokens) => {
+  const body = { model, temperature: 0.8, max_tokens: maxTokens || 3000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
   if (jsonMode) body.response_format = { type: 'json_object' };
   const d = await post(url, { Authorization: 'Bearer ' + key, ...extraHeaders }, body, ms);
   const text = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
@@ -40,7 +40,7 @@ function build() {
     const models = (env('GEMINI_MODELS') || 'gemini-3.5-flash-lite,gemini-3.8-flash').split(',').map(s => s.trim()).filter(Boolean);
     for (const m of models) list.push({
       id: 'gemini:' + m, label: 'Google Gemini', model: m,
-      async call(system, user, ms) {
+      async call(system, user, ms, maxTokens) {
         const d = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
           { 'x-goog-api-key': env('GEMINI_API_KEY') },
           { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.8, responseMimeType: 'application/json', maxOutputTokens: 6000 } }, ms);
@@ -60,6 +60,11 @@ function build() {
     // "openrouter/free" is OpenRouter's router across currently-free models ($0 per token).
     const m = env('OPENROUTER_MODEL') || 'openrouter/free';
     list.push({ id: 'openrouter:' + m, label: 'OpenRouter (free models)', model: m, call: openAiStyle('https://openrouter.ai/api/v1/chat/completions', env('OPENROUTER_API_KEY'), m, false, { 'X-Title': 'SAA-C03 Practice' }) });
+  }
+  if (env('CLOUDFLARE_API_TOKEN') && env('CLOUDFLARE_ACCOUNT_ID')) {
+    // Workers AI free allowance: 10,000 neurons/day (a few dozen small calls). OpenAI-compatible endpoint.
+    const m = env('CLOUDFLARE_MODEL') || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+    list.push({ id: 'cloudflare:' + m, label: 'Cloudflare Workers AI', model: m, call: openAiStyle(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env('CLOUDFLARE_ACCOUNT_ID'))}/ai/v1/chat/completions`, env('CLOUDFLARE_API_TOKEN'), m, false) });
   }
   if (env('CUSTOM_AI_BASE_URL') && env('CUSTOM_AI_MODEL')) {
     // Any OpenAI-compatible endpoint: self-hosted Ollama / vLLM / LM Studio behind a public URL,
