@@ -15,7 +15,7 @@ No paid plan is needed. You only add a **free API key** as a Vercel environment 
 
 Recommended start: **Gemini + Groq** (two independent free quotas). The server tries providers in order and skips any that are rate-limited.
 
-Optional overrides: `GEMINI_MODELS` (comma list, default `gemini-3.5-flash-lite,gemini-3.8-flash`), `GROQ_MODEL`, `OPENROUTER_MODEL`, `AI_PROVIDER_ORDER` (e.g. `groq,gemini`). Model names are retired often: if the logs show 404 for a model, set the variable to a current free model id from the provider's docs.
+Optional overrides: `GEMINI_MODELS` (comma list, default `gemini-3.5-flash-lite,gemini-3.8-flash`), `GROQ_MODELS` (comma list; default `llama-3.3-70b-versatile,openai/gpt-oss-120b,llama-3.1-8b-instant` — Groq limits are per model, so the server falls through them), `AI_BATCH` (questions per provider call, default 3), `OPENROUTER_MODEL`, `AI_PROVIDER_ORDER` (e.g. `groq,gemini`). Model names are retired often: if the logs show 404 for a model, set the variable to a current free model id from the provider's docs.
 
 ## 2. Add the variables in Vercel
 Project → Settings → Environment Variables → add the keys above (Production, and Preview if you want) → **Redeploy**. Existing `SUPABASE_URL` / `SUPABASE_ANON_KEY` stay as they are. Build settings do not change (`npm run build`, output directory `.`); Vercel automatically deploys the `api/` folder as a serverless function.
@@ -25,10 +25,13 @@ Open `https://YOUR-SITE/api/generate` — it should show `{"available":true,"pro
 
 ## Usage limits (honest summary)
 - Free tiers are **not unlimited**. The site is shared, so all learners draw on the same provider quota.
-- Per learner the server allows `AI_DAILY_LIMIT` requests/day (default 20, each up to 5 questions) and `AI_PER_MINUTE_LIMIT` per minute (default 4); `AI_GLOBAL_DAILY_LIMIT` (default 400) is a per-server-instance safety cap. These counters live in server memory, so they are best-effort; the provider's own limit is the hard cap.
+- Per learner the server allows `AI_DAILY_LIMIT` requests/day (default 30, each up to 3 questions; set AI_BATCH up to 5) and `AI_PER_MINUTE_LIMIT` per minute (default 4); `AI_GLOBAL_DAILY_LIMIT` (default 400) is a per-server-instance safety cap. These counters live in server memory, so they are best-effort; the provider's own limit is the hard cap.
 - Requests are accepted only from learners with a valid Supabase session (verified server-side).
 - When a limit is hit, learners see a friendly message and get their saved AI questions or bank questions instead.
 - Each learner keeps up to 200 AI questions (oldest correctly-answered ones are pruned first).
 
 ## Question quality and originality
 The prompt forbids copying real or leaked exam questions, requires scenario style, per-option explanations and no letter references. The server rejects malformed questions, shuffles options, removes near-duplicates of the bank and of saved AI questions, and links to AWS documentation for the detected services. LLMs can still be wrong: learners can press **Report a problem** to hide a question.
+
+## Troubleshooting
+If generation falls back to the bank, the notice ends with *Details: …* showing the provider's HTTP status/message (never keys). Typical causes: `401/403` bad key; `404`/`400` model retired (set `GROQ_MODELS` / `GEMINI_MODELS`); `413` or `429` tokens-per-minute/daily limit (wait, lower `AI_BATCH`, or add a second provider). Full logs: Vercel → Deployments → Functions → `/api/generate`.

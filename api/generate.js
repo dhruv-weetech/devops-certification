@@ -10,10 +10,12 @@ const { extractJson, validateAll } = require('./_lib/validate.js');
 const { SERVICES, TASKS } = require('../assets/catalog.js');
 
 const env = (k, d) => { const v = (process.env[k] || '').trim(); return v === '' ? d : v; };
-const DAILY = Math.max(1, parseInt(env('AI_DAILY_LIMIT', '20'), 10) || 20);          // requests per learner per day
+const DAILY = Math.max(1, parseInt(env('AI_DAILY_LIMIT', '30'), 10) || 30);          // requests per learner per day
 const PER_MIN = Math.max(1, parseInt(env('AI_PER_MINUTE_LIMIT', '4'), 10) || 4);     // requests per learner per minute
 const GLOBAL_DAILY = Math.max(1, parseInt(env('AI_GLOBAL_DAILY_LIMIT', '400'), 10) || 400); // per warm server instance
 const BUDGET_MS = 52000;
+// Free tiers cap tokens per request/minute (Groq free is roughly 6-12K TPM), so keep batches small.
+const BATCH = Math.min(5, Math.max(1, parseInt(env('AI_BATCH', '3'), 10) || 3));
 
 // ---- best-effort in-memory state (resets when the serverless instance recycles) ----
 const users = new Map();      // key -> {day, n, hits:[ts]}
@@ -54,7 +56,7 @@ const str = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().sli
 
 function cleanInput(b) {
   b = b && typeof b === 'object' ? b : {};
-  const count = Math.min(5, Math.max(1, parseInt(b.count, 10) || 5));
+  const count = Math.min(BATCH, Math.max(1, parseInt(b.count, 10) || BATCH));
   const level = ['easy', 'medium', 'hard'].includes(b.level) ? b.level : 'medium';
   const domain = [1, 2, 3, 4].includes(+b.domain) ? +b.domain : 0;
   const task = TASKS.find(t => t[0] === b.task) ? b.task : '';
@@ -69,7 +71,7 @@ function cleanInput(b) {
 module.exports = async function handler(req, res) {
   const providers = build();
   if (req.method === 'GET') {
-    return send(res, 200, { available: providers.length > 0, providers: [...new Set(providers.map(p => p.label))], dailyLimit: DAILY, batch: 5 });
+    return send(res, 200, { available: providers.length > 0, providers: [...new Set(providers.map(p => p.label))], dailyLimit: DAILY, batch: BATCH });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'method', message: 'Use POST.' }, { Allow: 'GET, POST' });
   if (!providers.length) return send(res, 200, { ok: false, error: 'unconfigured', message: 'AI question generation is not configured on this site yet.' });
@@ -111,6 +113,7 @@ module.exports = async function handler(req, res) {
     }
   }
   console.error('AI generation failed:', failures.join(' | '));
-  if (limited && limited >= (tried || 1)) return send(res, 200, { ok: false, error: 'limit', scope: 'provider', retryAfter: 60, message: 'The free AI providers have reached their usage limit for now. Try again in a few minutes, or keep practising with the question bank.' }, { 'Retry-After': '60' });
-  return send(res, 200, { ok: false, error: 'unavailable', message: 'AI generation is temporarily unavailable. You can keep practising with the question bank.' });
+  const detail = failures.slice(0, 3).join(' | ').slice(0, 300);   // provider status codes/messages only; never contains keys
+  if (limited && limited >= (tried || 1)) return send(res, 200, { ok: false, error: 'limit', scope: 'provider', retryAfter: 60, detail, message: 'The free AI providers have reached their usage limit for now. Try again in a few minutes, or keep practising with the question bank.' }, { 'Retry-After': '60' });
+  return send(res, 200, { ok: false, error: 'unavailable', detail: failures.join(' | ').slice(0, 400), message: 'AI generation is temporarily unavailable. You can keep practising with the question bank.' });
 };

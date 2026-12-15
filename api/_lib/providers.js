@@ -25,7 +25,7 @@ async function post(url, headers, body, ms) {
 }
 
 const openAiStyle = (url, key, model, jsonMode, extraHeaders) => async (system, user, ms) => {
-  const body = { model, temperature: 0.8, max_tokens: 6000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+  const body = { model, temperature: 0.8, max_tokens: 4000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
   if (jsonMode) body.response_format = { type: 'json_object' };
   const d = await post(url, { Authorization: 'Bearer ' + key, ...extraHeaders }, body, ms);
   const text = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
@@ -43,7 +43,7 @@ function build() {
       async call(system, user, ms) {
         const d = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
           { 'x-goog-api-key': env('GEMINI_API_KEY') },
-          { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.8, responseMimeType: 'application/json', maxOutputTokens: 8000 } }, ms);
+          { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.8, responseMimeType: 'application/json', maxOutputTokens: 6000 } }, ms);
         const parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
         const text = parts && parts.map(p => p.text || '').join('');
         if (!text) throw httpError('empty completion' + (d && d.promptFeedback ? ' (blocked)' : ''), 502);
@@ -52,8 +52,9 @@ function build() {
     });
   }
   if (env('GROQ_API_KEY')) {
-    const m = env('GROQ_MODEL') || 'llama-3.3-70b-versatile';
-    list.push({ id: 'groq:' + m, label: 'Groq', model: m, call: openAiStyle('https://api.groq.com/openai/v1/chat/completions', env('GROQ_API_KEY'), m, true) });
+    // Groq limits are per model, so several models multiply the free allowance. Override with GROQ_MODELS (or the older GROQ_MODEL).
+    const models = (env('GROQ_MODELS') || env('GROQ_MODEL') || 'llama-3.3-70b-versatile,openai/gpt-oss-120b,llama-3.1-8b-instant').split(',').map(x => x.trim()).filter(Boolean);
+    for (const m of models) list.push({ id: 'groq:' + m, label: 'Groq', model: m, call: openAiStyle('https://api.groq.com/openai/v1/chat/completions', env('GROQ_API_KEY'), m, true) });
   }
   if (env('OPENROUTER_API_KEY')) {
     // "openrouter/free" is OpenRouter's router across currently-free models ($0 per token).

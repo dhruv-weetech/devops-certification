@@ -81,7 +81,7 @@ function adaptiveLevel(d){const ai=S.log.filter(l=>l.k[0]!=='b').slice(-15).filt
 const THEMES=['healthcare','retail e-commerce','financial services','media streaming','online gaming','logistics and shipping','manufacturing and IoT','education','government','telecommunications','travel and hospitality','software-as-a-service startup','energy and utilities','insurance','research and genomics'];
 /* Generates up to `need` new questions in batches of 5. Returns {list, err} — list holds the questions that were saved. */
 async function genAI({need,d='',svc='',task='',level='medium',type='mixed',focus=[],token}){
-const list=[];let err=null;const batch=AIS.batch||5;
+const list=[];let err=null;const batch=AIS.batch||3;
 while(list.length<need){
  if(token!==undefined&&token!==V.token)return{list,err:null,aborted:true};
  const want=Math.min(batch,need-list.length);
@@ -97,7 +97,8 @@ while(list.length<need){
 pruneAI();save();return{list,err}}
 function setBusy(msg){const e=$('busyMsg');if(e)e.textContent=msg}
 const joinN=(n,t)=>!n?t.replace(/^./,c=>c.toUpperCase()):/[.!?]\s*$/.test(n)?n.trimEnd()+' '+t.replace(/^./,c=>c.toUpperCase()):n+t;
-const errText=e=>e?(e.kind==='limit'?'⏳ '+e.message:e.kind==='unconfigured'?'AI generation is not set up on this site, so ':'⚠ '+e.message):'';
+const errText=e=>{if(e&&e.detail)console.warn('AI generation detail:',e.detail);return errText0(e)};
+const errText0=e=>e?(e.kind==='limit'?'⏳ '+e.message:e.kind==='unconfigured'?'AI generation is not set up on this site, so ':'⚠ '+e.message+(e.detail?' ('+e.detail.slice(0,160)+')':'')):'';
 /* ---- pools and sessions ---- */
 const P=()=>Object.assign({d:'',svc:'',n:10,lvl:'adaptive',type:'mixed',src:'bank',weakAI:true},S.prefs);
 const fits=(q,f)=>(f.d===''||q.d===+f.d)&&(!f.svc||(q.svc||[]).includes(f.svc))&&(!f.task||q.t===f.task);
@@ -215,7 +216,7 @@ ${sv.filter(x=>pct(x.c,x.n)>=80).length?`<h3 style="margin-top:14px">Strong AWS 
 function secCards(){return`<div class="grid">${DOM.map((d,i)=>{const pool=Q.filter(q=>q.d===i),a=pool.filter(q=>S.ans[q.n]),c=a.filter(q=>ok(q,S.ans[q.n]));return`<div class="card sec" style="--c:${d.c}"><h3>${d.n}</h3><div class="mute">${d.w}% of the exam · ${pool.length} questions</div><div class="bar"><i style="width:${pct(a.length,pool.length)}%"></i></div><div class="mute">${a.length} answered · ${a.length?pct(c.length,a.length)+'% correct':'not started'}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="sec" data-idx="${i}">${a.length?'Continue':'Start'}</button></div></div>`}).join('')}</div>`}
 const opts=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`).join('');
 function hub(){const p=P(),a=agg(items()),wk=weakTasks(a).slice(0,3),b=V.busy?' disabled':'',saved=aiPool({d:p.d,svc:p.svc}).length,used=aiUsedToday();
-const aiLine=!AIS.loaded?'Checking AI availability…':AIS.available?`Free-tier AI is on (${esc(AIS.providers.join(', '))}). Free usage is limited: ${used} of ${AIS.dailyLimit} AI requests used today, up to ${AIS.batch||5} questions each. When the limit is reached you are switched to your saved questions or the bank.`:AIS.offline?'AI generation is not reachable on this deployment (the /api endpoint is missing). Practice uses the question bank and your saved AI questions.':'AI generation is not configured yet — see AI-SETUP.md. Practice uses the question bank and your saved AI questions.';
+const aiLine=!AIS.loaded?'Checking AI availability…':AIS.available?`Free-tier AI is on (${esc(AIS.providers.join(', '))}). Free usage is limited: ${used} of ${AIS.dailyLimit} AI requests used today, up to ${AIS.batch||3} questions each. When the limit is reached you are switched to your saved questions or the bank.`:AIS.offline?'AI generation is not reachable on this deployment (the /api endpoint is missing). Practice uses the question bank and your saved AI questions.':'AI generation is not configured yet — see AI-SETUP.md. Practice uses the question bank and your saved AI questions.';
 return`<div class="card"><h2>Choose how to practise</h2><p class="mute">Questions from the PDF-based bank and AI-generated questions all count toward the same progress, spaced repetition and dashboard. Each question shows a small tag for its source.</p>
 <div class="filters"><label>Domain<select data-pref="d">${opts([['','All domains'],...DOM.map((d,i)=>[i,d.n.replace('Design ','')])],p.d)}</select></label>
 <label>AWS service<select data-pref="svc">${opts([['','Any service'],...SVC.map(s=>[s.id,s.n])],p.svc)}</select></label>

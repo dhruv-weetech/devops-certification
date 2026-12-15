@@ -44,15 +44,28 @@ function validateQuestion(raw, ctx) {
   if (options.some(o => o.length < 2 || o.length > 400)) throw new Error('option length');
   if (new Set(options.map(norm)).size !== options.length) throw new Error('duplicate options');
   if (options.some(o => /^(all|none) of the above$/i.test(o))) throw new Error('all/none of the above');
-  const correct = [...new Set((Array.isArray(raw.correct) ? raw.correct : []).map(Number))];
+  // Models often answer with letters ("A"), numeric strings or option text instead of zero-based indexes: accept those.
+  const toIdx = v => {
+    if (typeof v === 'number') return v;
+    const t = clean(v);
+    if (/^\d+$/.test(t)) return Number(t);
+    if (/^[A-F]$/i.test(t)) return t.toUpperCase().charCodeAt(0) - 65;
+    const m = /^([A-F])[.):]/i.exec(t); if (m) return m[1].toUpperCase().charCodeAt(0) - 65;
+    const at = options.findIndex(o => o.toLowerCase() === t.toLowerCase());
+    return at;
+  };
+  const rawCorrect = Array.isArray(raw.correct) ? raw.correct : (raw.correct !== undefined && raw.correct !== null ? [raw.correct] : (raw.answer !== undefined ? [raw.answer] : []));
+  const correct = [...new Set(rawCorrect.map(toIdx))];
   if (!correct.length || correct.some(i => !Number.isInteger(i) || i < 0 || i >= options.length)) throw new Error('bad correct indexes');
   if (correct.length > 3) throw new Error('too many correct');
-  if (correct.length === 1 && options.length !== 4) throw new Error('single needs 4 options');
+  if (correct.length === 1 && options.length > 5) throw new Error('single needs 4-5 options');
   if (correct.length > 1 && options.length < 5) throw new Error('multiple needs 5+ options');
   const explanation = clean(raw.explanation);
-  if (explanation.length < 40) throw new Error('explanation too short');
-  const ox = (Array.isArray(raw.optionExplanations) ? raw.optionExplanations : []).map(clean);
-  if (ox.length !== options.length || ox.some(x => x.length < 8)) throw new Error('missing option explanations');
+  if (explanation.length < 25) throw new Error('explanation too short');
+  let oxRaw = raw.optionExplanations;
+  if (oxRaw && !Array.isArray(oxRaw) && typeof oxRaw === 'object') oxRaw = options.map((_, i) => oxRaw[i] ?? oxRaw[String.fromCharCode(65 + i)] ?? oxRaw[options[i]]);
+  const ox = (Array.isArray(oxRaw) ? oxRaw : []).map(x => clean(x && typeof x === 'object' ? (x.explanation || x.reason || '') : x));
+  if (ox.length !== options.length || ox.some(x => x.length < 5)) throw new Error('missing option explanations');
   if (BANNED.test(stem + explanation)) throw new Error('banned content');
   if (correct.length > 1) {
     const word = correct.length === 2 ? 'TWO' : 'THREE';

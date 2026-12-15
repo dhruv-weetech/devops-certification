@@ -17,8 +17,8 @@
     statusCache = fetch('/api/generate', { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
-    }).then(function (j) { return { available: !!j.available, providers: j.providers || [], dailyLimit: j.dailyLimit || 20, batch: j.batch || 5 }; })
-      .catch(function () { return { available: false, providers: [], dailyLimit: 20, batch: 5, offline: true }; });
+    }).then(function (j) { return { available: !!j.available, providers: j.providers || [], dailyLimit: j.dailyLimit || 20, batch: j.batch || 3 }; })
+      .catch(function () { return { available: false, providers: [], dailyLimit: 20, batch: 3, offline: true }; });
     return statusCache;
   }
   // Returns {ok:true, questions, provider, remainingToday} or {ok:false, kind, message, retryAfter}
@@ -31,7 +31,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.ok && Array.isArray(j.questions)) return { ok: true, questions: j.questions, provider: j.provider, remainingToday: j.remainingToday, dailyLimit: j.dailyLimit };
-        return { ok: false, kind: j.error || (r.status === 404 ? 'unconfigured' : 'unavailable'), message: j.message || 'AI generation is unavailable right now.', retryAfter: j.retryAfter || 0, scope: j.scope };
+        return { ok: false, kind: j.error || (r.status === 404 ? 'unconfigured' : 'unavailable'), message: j.message || 'AI generation is unavailable right now.', detail: j.detail || '', retryAfter: j.retryAfter || 0, scope: j.scope, detail: j.detail || '' };
       });
     }).catch(function (e) {
       return { ok: false, kind: 'unavailable', message: e && e.name === 'AbortError' ? 'The AI provider took too long to respond.' : 'Could not reach the AI service.' };
